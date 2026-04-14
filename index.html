@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>月別×メーカー・品種 売上分析 | 49期 vs 50期</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --bg:#f7f7f5; --surface:#fff; --border:#e4e4e0;
+  --text:#1a1a1a; --muted:#6b6b68; --faint:#a0a09c;
+  --green:#1a6b4a; --green-bg:#e8f4ef; --green-mid:#5DCAA5;
+  --red:#b83030; --red-bg:#fdecea;
+  --amber:#7a4f0a; --amber-bg:#fdf0dc;
+  --blue:#1a3f6b; --blue-bg:#e8eef6; --blue-mid:#378ADD;
+  --purple:#3d2d7a; --purple-bg:#eeebfa;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);font-size:13px;line-height:1.6;-webkit-font-smoothing:antialiased;}
+
+/* HEADER */
+.header{background:var(--text);color:#fff;padding:24px 36px;display:flex;justify-content:space-between;align-items:flex-end;}
+.header h1{font-size:19px;font-weight:700;}
+.header p{font-size:11px;color:rgba(255,255,255,.45);margin-top:3px;}
+.header-right{font-family:'DM Mono',monospace;font-size:11px;color:rgba(255,255,255,.35);text-align:right;line-height:1.9;}
+
+/* TABS */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--surface);padding:0 28px;}
+.tab{font-size:13px;padding:13px 18px;cursor:pointer;border:none;background:transparent;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;font-family:'Noto Sans JP',sans-serif;transition:color .15s;}
+.tab.active{color:var(--text);border-bottom-color:var(--text);font-weight:500;}
+.tab:hover:not(.active){color:var(--text);}
+.pane{display:none;}.pane.active{display:block;}
+
+/* CONTAINER */
+.container{max-width:1100px;margin:0 auto;padding:24px 20px;}
+
+/* CONTROLS */
+.controls{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 18px;margin-bottom:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;}
+.ctrl-label{font-size:10px;color:var(--muted);font-weight:500;letter-spacing:.06em;text-transform:uppercase;}
+.btn-grp{display:flex;gap:3px;}
+.btn{font-family:'Noto Sans JP',sans-serif;font-size:12px;padding:5px 11px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;transition:all .15s;}
+.btn:hover{background:var(--bg);color:var(--text);}
+.btn.active{background:var(--text);color:#fff;border-color:var(--text);}
+.vdiv{width:1px;height:26px;background:var(--border);}
+select{font-family:'Noto Sans JP',sans-serif;font-size:12px;padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);cursor:pointer;outline:none;max-width:200px;}
+
+/* KPI */
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px;}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 16px;}
+.kpi .lbl{font-size:10px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin-bottom:4px;}
+.kpi .val{font-family:'DM Mono',monospace;font-size:20px;font-weight:500;}
+.kpi .sub{font-size:11px;color:var(--faint);margin-top:2px;}
+.up{color:var(--green);}.dn{color:var(--red);}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px;}
+.card-head{padding:13px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.card-head h2{font-size:13px;font-weight:700;}
+.card-head .note{font-size:11px;color:var(--muted);}
+.card-body{padding:16px 18px;}
+.chart-wrap{position:relative;width:100%;}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);}
+.leg-dot{width:10px;height:10px;border-radius:2px;}
+
+/* HEATMAP */
+.hm-wrap{overflow-x:auto;}
+.hm-table{width:100%;border-collapse:collapse;font-size:11px;min-width:760px;}
+.hm-table th{padding:6px 7px;font-size:10px;font-weight:500;color:var(--muted);text-align:center;border-bottom:1px solid var(--border);white-space:nowrap;}
+.hm-table th:first-child{text-align:left;width:130px;}
+.hm-table td{padding:5px 5px;text-align:center;border-bottom:1px solid var(--border);border-right:1px solid var(--border);font-family:'DM Mono',monospace;font-size:10px;cursor:pointer;transition:outline .1s;}
+.hm-table td:first-child{text-align:left;font-family:'Noto Sans JP',sans-serif;font-size:11px;font-weight:500;padding-left:10px;border-right:1px solid var(--border);}
+.hm-table td:last-child{border-right:none;font-weight:500;}
+.hm-table tr:last-child td{border-bottom:none;}
+.hm-table td:hover:not(:first-child){outline:2px solid var(--text);outline-offset:-1px;z-index:2;position:relative;}
+
+/* RANKING TABLE */
+.rank-table{width:100%;border-collapse:collapse;font-size:12px;}
+.rank-table th{padding:8px 12px;font-size:10px;font-weight:500;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;border-bottom:1px solid var(--border);text-align:left;}
+.rank-table th.r{text-align:right;}
+.rank-table td{padding:8px 12px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.rank-table tr:last-child td{border-bottom:none;}
+.rank-table tr:hover td{background:var(--bg);}
+.badge{font-size:10px;padding:2px 8px;border-radius:20px;font-weight:500;white-space:nowrap;}
+.mbar-wrap{display:flex;align-items:center;gap:7px;}
+.mbar-bg{width:64px;height:5px;background:var(--bg);border-radius:3px;overflow:hidden;flex-shrink:0;}
+.mbar-fill{height:100%;border-radius:3px;}
+
+/* INSIGHTS */
+.ins-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.ins-item{background:var(--bg);border-radius:8px;padding:12px 14px;}
+.ins-lbl{font-size:10px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin-bottom:4px;}
+.ins-val{font-size:14px;font-weight:700;line-height:1.3;}
+.ins-desc{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.55;}
+
+@media(max-width:700px){
+  .kpi-row{grid-template-columns:1fr 1fr;}
+  .ins-grid{grid-template-columns:1fr;}
+  .header{flex-direction:column;gap:8px;align-items:flex-start;}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>月別 × メーカー・品種 売上分析</h1>
+    <p>49期 vs 50期　／　ガモウ横浜　全担当22名</p>
+  </div>
+  <div class="header-right">
+    対象メーカー上位20社　／　対象品種15カテゴリ<br>
+    分析期間：4月〜3月（全12ヶ月）
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" onclick="showPane('maker')">メーカー別分析</button>
+  <button class="tab" onclick="showPane('category')">品種別分析</button>
+  <button class="tab" onclick="showPane('cross')">メーカー×品種 クロス</button>
+  <button class="tab" onclick="showPane('insight')">インサイト</button>
+</div>
+
+<!-- ── PANE: メーカー ── -->
+<div class="pane active" id="pane-maker">
+<div class="container">
+  <div class="kpi-row" id="maker-kpi"></div>
+
+  <div class="controls">
+    <span class="ctrl-label">月</span>
+    <select id="maker-month-sel" onchange="updateMakerPane()">
+      <option value="all">全月合計</option>
+      <option value="0">4月</option><option value="1">5月</option><option value="2">6月</option>
+      <option value="3">7月</option><option value="4">8月</option><option value="5">9月</option>
+      <option value="6">10月</option><option value="7">11月</option><option value="8">12月</option>
+      <option value="9">1月</option><option value="10">2月</option><option value="11">3月</option>
+    </select>
+    <div class="vdiv"></div>
+    <span class="ctrl-label">メーカー</span>
+    <select id="maker-sel" onchange="updateMakerTrend()">
+      <option value="all">全メーカー合計</option>
+    </select>
+  </div>
+
+  <!-- 月次トレンド -->
+  <div class="card">
+    <div class="card-head"><h2 id="maker-trend-title">月次売上推移（全メーカー合計）</h2><span class="note">49期 vs 50期</span></div>
+    <div class="card-body">
+      <div class="legend">
+        <div class="leg-item"><div class="leg-dot" style="background:#c8c8c8;"></div>49期</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#1a6b4a;"></div>50期</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#378ADD;border-radius:50%;"></div>昨対比（右軸）</div>
+      </div>
+      <div class="chart-wrap" style="height:210px;"><canvas id="maker-trend-chart" role="img" aria-label="メーカー月次推移"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ヒートマップ -->
+  <div class="card">
+    <div class="card-head"><h2>メーカー × 月 昨対比ヒートマップ</h2><span class="note">緑＝前年超・赤＝前年割れ　セルをタップで詳細</span></div>
+    <div class="card-body" style="padding:10px;">
+      <div class="hm-wrap"><table class="hm-table" id="maker-hm"></table></div>
+    </div>
+  </div>
+
+  <!-- ランキング -->
+  <div class="card">
+    <div class="card-head"><h2 id="maker-rank-title">メーカー別ランキング（全月合計）</h2><span class="note">上位20メーカー</span></div>
+    <div class="card-body" style="padding:0;">
+      <table class="rank-table">
+        <thead><tr><th>メーカー</th><th class="r">49期（万円）</th><th class="r">50期（万円）</th><th class="r">増減（万円）</th><th>昨対比</th><th>規模</th></tr></thead>
+        <tbody id="maker-rank-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ── PANE: 品種 ── -->
+<div class="pane" id="pane-category">
+<div class="container">
+  <div class="kpi-row" id="cat-kpi"></div>
+
+  <div class="controls">
+    <span class="ctrl-label">月</span>
+    <select id="cat-month-sel" onchange="updateCatPane()">
+      <option value="all">全月合計</option>
+      <option value="0">4月</option><option value="1">5月</option><option value="2">6月</option>
+      <option value="3">7月</option><option value="4">8月</option><option value="5">9月</option>
+      <option value="6">10月</option><option value="7">11月</option><option value="8">12月</option>
+      <option value="9">1月</option><option value="10">2月</option><option value="11">3月</option>
+    </select>
+    <div class="vdiv"></div>
+    <span class="ctrl-label">品種</span>
+    <select id="cat-sel" onchange="updateCatTrend()">
+      <option value="all">全品種合計</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2 id="cat-trend-title">月次売上推移（全品種合計）</h2><span class="note">49期 vs 50期</span></div>
+    <div class="card-body">
+      <div class="legend">
+        <div class="leg-item"><div class="leg-dot" style="background:#c8c8c8;"></div>49期</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#1a6b4a;"></div>50期</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#378ADD;border-radius:50%;"></div>昨対比（右軸）</div>
+      </div>
+      <div class="chart-wrap" style="height:210px;"><canvas id="cat-trend-chart" role="img" aria-label="品種月次推移"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>品種 × 月 昨対比ヒートマップ</h2><span class="note">緑＝前年超・赤＝前年割れ</span></div>
+    <div class="card-body" style="padding:10px;">
+      <div class="hm-wrap"><table class="hm-table" id="cat-hm"></table></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2 id="cat-rank-title">品種別ランキング（全月合計）</h2><span class="note">上位15品種</span></div>
+    <div class="card-body" style="padding:0;">
+      <table class="rank-table">
+        <thead><tr><th>品種</th><th class="r">49期（万円）</th><th class="r">50期（万円）</th><th class="r">増減（万円）</th><th>昨対比</th><th>規模</th></tr></thead>
+        <tbody id="cat-rank-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ── PANE: クロス ── -->
+<div class="pane" id="pane-cross">
+<div class="container">
+  <div class="card">
+    <div class="card-head"><h2>メーカー × 品種 上位30組み合わせ（50期年間）</h2><span class="note">売上規模順</span></div>
+    <div class="card-body" style="padding:0;">
+      <table class="rank-table">
+        <thead><tr><th>メーカー</th><th>品種</th><th class="r">49期（万円）</th><th class="r">50期（万円）</th><th class="r">増減（万円）</th><th>昨対比</th></tr></thead>
+        <tbody id="cross-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ── PANE: インサイト ── -->
+<div class="pane" id="pane-insight">
+<div class="container">
+  <div class="card" style="margin-bottom:16px;">
+    <div class="card-head"><h2>メーカー別 主要インサイト</h2></div>
+    <div class="card-body"><div class="ins-grid" id="maker-insights"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>品種別 主要インサイト</h2></div>
+    <div class="card-body"><div class="ins-grid" id="cat-insights"></div></div>
+  </div>
+</div>
+</div>
+
+<script>
+/* ═══════════════════════════════
+   DATA
+═══════════════════════════════ */
+const MONTHS = ['4月','5月','6月','7月','8月','9月','10月','11月','12月','1月','2月','3月'];
+
+const DATA = {"top20_makers": ["ｵｰｼﾞｭｱ(ﾐﾙﾎﾞﾝ)", "ミルボン", "アリミノ", "タカラ器具", "ナプラ", "b-ex(ﾋﾞｰｴｯｸｽ)", "デミ化粧品", "LOA(Jade Japan)", "ケラスターゼ（ﾛﾚｱﾙ）", "滝川", "ﾌﾛｰﾃﾞｨｱ", "イルミナカラー(ｳｴﾗ)", "ｵﾗﾌﾟﾚｯｸｽ", "シュワルツコフ", "サンコール", "ｺｱﾐｰ(ｱﾘﾐﾉ)", "ダニエル･ギャルビン", "株式会社grow", "ウエラ", "ｳﾞｨﾗﾛﾄﾞﾗ(ﾐﾙﾎﾞﾝ)"], "maker_d50": {"ｵｰｼﾞｭｱ(ﾐﾙﾎﾞﾝ)": [12972836, 16346057, 20866896, 25141635, 11983671, 11024615, 20330269, 27486376, 31434556, 11597170, 10642762, 12148425], "ミルボン": [13662607, 13830866, 12962414, 15292109, 12744596, 11377568, 12664375, 11227461, 16461496, 10163649, 9966503, 12674493], "アリミノ": [11244894, 11709615, 11125734, 10307323, 9664313, 8458465, 9799381, 9428494, 12897578, 7423945, 7489631, 9857857], "タカラ器具": [1962700, 2916030, 6451850, 796400, 8610000, 1350500, 9470390, 5916800, 14873400, 2768600, 21469250, 6404150], "ナプラ": [5960761, 6876650, 6210355, 7423025, 5798120, 5305650, 6174048, 5314473, 7945103, 4678419, 4901707, 5916168], "b-ex(ﾋﾞｰｴｯｸｽ)": [5292726, 5372110, 5627720, 6723750, 5812160, 5148810, 5787440, 4920730, 7569580, 4386330, 4903740, 5678630], "デミ化粧品": [7385959, 4577486, 5395695, 6055982, 4636176, 4273278, 4420778, 5740974, 7033371, 3594106, 3702305, 4373724], "LOA(Jade Japan)": [4231170, 4673770, 4558650, 4949330, 3362850, 3576030, 5855760, 6101480, 6121750, 3876440, 4125290, 5856650], "ケラスターゼ（ﾛﾚｱﾙ）": [2628564, 4872054, 5895464, 3519644, 5270336, 3845344, 3955566, 6332892, 9039927, 2683433, 2763806, 5595155], "滝川": [16427174, 4301489, 1108107, 3327965, 1576191, 1902890, 1160950, 1300649, 1916280, 1318663, 1274204, 14000410], "ﾌﾛｰﾃﾞｨｱ": [4132834, 2835844, 3316374, 3849917, 3032569, 3156374, 3904240, 4267968, 5466318, 2971720, 2683967, 3093645], "イルミナカラー(ｳｴﾗ)": [3865572, 3852680, 3473562, 3866132, 3521914, 3037394, 3551470, 3538854, 4393660, 2568136, 2779096, 3625304], "ｵﾗﾌﾟﾚｯｸｽ": [1802560, 3654140, 3767630, 2640900, 2082800, 2269620, 2523420, 4052760, 4724090, 2859640, 2565720, 5843150], "シュワルツコフ": [3213082, 3190886, 3157308, 3148698, 3046432, 2747226, 3112440, 2845207, 3986016, 2239714, 2619567, 3004414], "サンコール": [2591667, 3211568, 2848865, 2978724, 2239723, 2550754, 2492002, 2481474, 3089212, 1964452, 2129354, 2574960], "ｺｱﾐｰ(ｱﾘﾐﾉ)": [2321940, 2212450, 3107420, 3311640, 2217300, 1678360, 2567800, 4302810, 4452150, 1705820, 1521950, 1482320], "ダニエル･ギャルビン": [2616887, 2718578, 2352157, 2802824, 2399315, 2330273, 2671921, 4270543, 2608182, 1836980, 1984636, 2260587], "株式会社grow": [1496390, 1902330, 1634100, 2697980, 2054460, 1395440, 2120050, 1974010, 3972740, 1907570, 1838800, 2760280], "ウエラ": [2075545, 1873802, 1899675, 2018117, 1705478, 1708202, 1756962, 1855802, 2304759, 1545523, 1796355, 2281852], "ｳﾞｨﾗﾛﾄﾞﾗ(ﾐﾙﾎﾞﾝ)": [1829123, 1527495, 1442730, 1839345, 1631044, 1711087, 1870836, 1944281, 2430063, 1560230, 1789621, 2176265]}, "maker_d49": {"ｵｰｼﾞｭｱ(ﾐﾙﾎﾞﾝ)": [10581076, 15547283, 16768534, 25307629, 10866838, 9567770, 17640185, 27005915, 23123042, 11960727, 11374579, 12818086], "ミルボン": [13168325, 14201152, 14869808, 14737123, 12933574, 11658987, 13054245, 13426914, 16578825, 9671821, 10592822, 13390047], "アリミノ": [9718533, 11902285, 11950378, 10863411, 9415478, 8409814, 9290873, 9496434, 11860953, 6732107, 7611153, 9826897], "タカラ器具": [1687700, 8081500, 14395000, 1722500, 1220100, 2598300, 1668200, 2888100, 10197900, 85300, 11119500, 4380400], "ナプラ": [5531343, 5731292, 5915383, 6706497, 6126065, 5542416, 6060558, 5552249, 7986733, 4557369, 4938097, 6395486], "b-ex(ﾋﾞｰｴｯｸｽ)": [5156865, 4312334, 4553968, 5059453, 5227540, 4729219, 5366212, 5692467, 6977796, 4068664, 4446912, 6023841], "デミ化粧品": [4430550, 4870502, 7203940, 6082625, 4269415, 5716616, 4363971, 5462090, 6993149, 3307964, 3668600, 4312874], "LOA(Jade Japan)": [0, 0, 0, 388500, 414050, 654300, 2571080, 2444310, 3875230, 2627392, 4243950, 5713340], "ケラスターゼ（ﾛﾚｱﾙ）": [3181021, 5277340, 6826570, 4982068, 4483687, 4994145, 4826863, 9354820, 7967239, 4009887, 2190121, 6846690], "滝川": [16576799, 1574963, 1337065, 2954979, 1365588, 1793011, 1551627, 1504935, 1740267, 1530994, 1193169, 10333510], "ﾌﾛｰﾃﾞｨｱ": [2655606, 2536526, 2673739, 2581401, 2621485, 3805659, 3656510, 4438085, 5024397, 2361584, 2553052, 2850880], "イルミナカラー(ｳｴﾗ)": [4118376, 3800778, 4207108, 4211474, 3915744, 3344158, 3772276, 3324094, 4965230, 2542814, 3156640, 4093872], "ｵﾗﾌﾟﾚｯｸｽ": [2069140, 2675290, 2363300, 2243800, 4168440, 2760270, 2763880, 3699000, 4373520, 2558440, 3068020, 4124500], "シュワルツコフ": [3780074, 3567619, 3718150, 3384570, 3183560, 3066202, 3548418, 3248813, 4514012, 2618514, 2825554, 3681550], "サンコール": [2138265, 2847657, 2699260, 2752650, 2121067, 2354952, 2220909, 2553939, 3411418, 1973821, 1969149, 2159619], "ｺｱﾐｰ(ｱﾘﾐﾉ)": [2972030, 2166000, 2909320, 2581680, 1863120, 1984660, 2542960, 5201480, 3536500, 1301180, 1661800, 2198220], "ダニエル･ギャルビン": [2640606, 2871055, 2914270, 3014084, 2802474, 2800972, 3365077, 4045802, 3019222, 1881978, 2031193, 2539149], "株式会社grow": [1136840, 967470, 1357590, 1663920, 1244600, 1238570, 1335460, 1372460, 2640570, 1870420, 1252110, 2197370], "ウエラ": [2262336, 2225045, 2244305, 2374619, 2135385, 1760240, 2082217, 1944258, 2512967, 1562664, 1602505, 2408018], "ｳﾞｨﾗﾛﾄﾞﾗ(ﾐﾙﾎﾞﾝ)": [1913040, 1940590, 1772630, 1980530, 1762120, 1728035, 1852145, 1871190, 1986285, 1427990, 1360165, 1952658]}, "maker_total50": {"ｵｰｼﾞｭｱ(ﾐﾙﾎﾞﾝ)": 211975268, "ミルボン": 153028137, "アリミノ": 119407230, "タカラ器具": 82990070, "ナプラ": 72504479, "b-ex(ﾋﾞｰｴｯｸｽ)": 67223726, "デミ化粧品": 61189834, "LOA(Jade Japan)": 57289170, "ケラスターゼ（ﾛﾚｱﾙ）": 56402185, "滝川": 49614972, "ﾌﾛｰﾃﾞｨｱ": 42711770, "イルミナカラー(ｳｴﾗ)": 42073774, "ｵﾗﾌﾟﾚｯｸｽ": 38786430, "シュワルツコフ": 36310990, "サンコール": 31152755, "ｺｱﾐｰ(ｱﾘﾐﾉ)": 30881960, "ダニエル･ギャルビン": 30852883, "株式会社grow": 25754150, "ウエラ": 22822072, "ｳﾞｨﾗﾛﾄﾞﾗ(ﾐﾙﾎﾞﾝ)": 21752120}, "maker_total49": {"ｵｰｼﾞｭｱ(ﾐﾙﾎﾞﾝ)": 192561664, "ミルボン": 158283643, "アリミノ": 117078316, "タカラ器具": 60044500, "ナプラ": 71043488, "b-ex(ﾋﾞｰｴｯｸｽ)": 61615271, "デミ化粧品": 60682296, "LOA(Jade Japan)": 22932152, "ケラスターゼ（ﾛﾚｱﾙ）": 64940451, "滝川": 43456907, "ﾌﾛｰﾃﾞｨｱ": 37758924, "イルミナカラー(ｳｴﾗ)": 45452564, "ｵﾗﾌﾟﾚｯｸｽ": 36867600, "シュワルツコフ": 41137036, "サンコール": 29202706, "ｺｱﾐｰ(ｱﾘﾐﾉ)": 30918950, "ダニエル･ギャルビン": 33925882, "株式会社grow": 18277380, "ウエラ": 25114559, "ｳﾞｨﾗﾛﾄﾞﾗ(ﾐﾙﾎﾞﾝ)": 21547378}, "top15_cats": ["ﾍｱｹｱ", "ｶﾗｰ", "ｽﾀｲﾘﾝｸﾞ", "雑品その他", "ｺｰﾙﾄﾞ", "器具", "他の水物", "ｺｽﾒその他", "ｳｲｯｸﾞ", "ﾒｲｸｱｯﾌﾟ", "通販", "ｽｷﾝｹｱ", "ﾊﾝﾄﾞﾗ", "ｱｲﾛﾝ", "ﾈｲﾙｹｱ"], "cat_d50": {"ﾍｱｹｱ": [48944842, 50519204, 63266093, 66124992, 46648992, 43751476, 54586893, 76389632, 91496686, 42898643, 40400924, 51242296], "ｶﾗｰ": [44824776, 43449718, 41847097, 46963171, 42896215, 39119773, 42949935, 41092778, 54191308, 33225504, 36192510, 44808021], "ｽﾀｲﾘﾝｸﾞ": [9259673, 9099292, 9819735, 11606684, 8869072, 7792091, 10516288, 10855293, 13164760, 8700991, 9103400, 11391785], "雑品その他": [18459342, 8491145, 5106390, 9314835, 3801324, 3706676, 8080325, 7915950, 9225988, 5409718, 3468254, 27632133], "ｺｰﾙﾄﾞ": [9356900, 10828263, 9946013, 7937719, 6611960, 6127902, 7649065, 7549822, 10010599, 4934018, 5331349, 7727751], "器具": [2117670, 3440330, 8228383, 5448321, 7956288, 1543280, 9385396, 6577600, 14240385, 2444300, 20735790, 8149590], "他の水物": [2846679, 7551235, 2559876, 3212867, 1035161, 1396052, 6833647, 2905528, 2506692, 768057, 899403, 2679043], "ｺｽﾒその他": [4610355, 1714621, 3090421, 1667701, 1730531, 2148725, 4104331, 3035325, 2649529, 572643, 3019173, 3463418], "ｳｲｯｸﾞ": [3318355, 2453550, 2310630, 2285800, 2687480, 2187290, 1712750, 2078840, 821700, 1917990, 1715840, 1848570], "ﾒｲｸｱｯﾌﾟ": [1361755, 1233981, 2129966, 1841760, 1284741, 1325351, 1021822, 4918217, 2080277, 1367522, 1260929, 1359822], "通販": [1822858, 1203782, 1389897, 1049678, 713602, 1159141, 1607167, 1314786, 1896256, 1049599, 1073777, 4902208], "ｽｷﾝｹｱ": [1255776, 1187990, 1573091, 1531010, 903823, 1262520, 923076, 2055810, 1595483, 968435, 1449095, 1565430], "ﾊﾝﾄﾞﾗ": [873901, 361484, 345660, 852341, 709600, 578015, 1493370, 1538640, 2294570, 962597, 570022, 896372], "ｱｲﾛﾝ": [759090, 475660, 388470, 910100, 1026600, 333400, 776470, 1081990, 2420210, 899930, 815920, 654650], "ﾈｲﾙｹｱ": [431485, 343910, 340718, 347644, 282525, 1315895, 1733917, 549432, 493104, 545481, 760177, 932206]}, "cat_d49": {"ﾍｱｹｱ": [42639595, 47852607, 57617881, 69242315, 45114125, 47165048, 50855789, 77090235, 78386413, 40893320, 41457863, 50445090], "ｶﾗｰ": [44553474, 43888086, 45320295, 48098429, 44909209, 40219405, 44457066, 43713091, 56529410, 33509424, 37129594, 47294348], "ｽﾀｲﾘﾝｸﾞ": [5260757, 5684143, 5930452, 6821313, 5423274, 4969424, 7857625, 7889505, 9995903, 6252414, 7641778, 9968839], "雑品その他": [19271289, 2474877, 3944290, 5572299, 2403946, 4095895, 3471182, 4634943, 5222877, 3420195, 2979454, 22423563], "ｺｰﾙﾄﾞ": [7823031, 10302627, 9678457, 7970699, 6054256, 6212493, 7057316, 6997712, 8682974, 4376239, 5386406, 7001433], "器具": [4343786, 6740800, 15728825, 2020539, 2188024, 2872747, 2657305, 3395700, 14337698, 143800, 11591838, 4388246], "他の水物": [3653521, 5642132, 3167073, 1266887, 1641353, 1349113, 6360533, 4029239, 1904814, 1008237, 788760, 3684271], "ｺｽﾒその他": [2440667, 1501959, 1983926, 1548254, 2869785, 2739591, 2811778, 3719557, 2097520, 557928, 4431257, 2770883], "ｳｲｯｸﾞ": [1813170, 2325150, 2032130, 2115210, 2331180, 2110740, 2429860, 2122230, 1847560, 1594880, 1782930, 2199500], "ﾒｲｸｱｯﾌﾟ": [820585, 1513095, 1399380, 1089640, 1045130, 946795, 1398215, 1811927, 2377230, 970703, 1100442, 1778572], "通販": [1144039, 1280827, 1483615, 1179751, 966515, 954169, 995184, 1033556, 1089440, 980478, 779160, 6430137], "ｽｷﾝｹｱ": [1083233, 1107481, 1673542, 1483831, 1528768, 730646, 1123224, 1814736, 1654890, 1179037, 1084125, 1422154], "ﾊﾝﾄﾞﾗ": [697270, 300727, 330327, 651753, 619522, 524837, 2307866, 2371902, 1766434, 1257555, 1501372, 704575], "ｱｲﾛﾝ": [430330, 797170, 482950, 591630, 876090, 552500, 563500, 819370, 990160, 373530, 811720, 628740], "ﾈｲﾙｹｱ": [270328, 337984, 282670, 422662, 317124, 272002, 355579, 623376, 438179, 355465, 319172, 367382]}, "total50_m": [151708681, 148211102, 156429696, 164621663, 130665510, 117373723, 156734001, 174269729, 212965465, 109520814, 129734570, 173165449], "total49_m": [138284246, 136571761, 157419499, 155389322, 121453184, 118547526, 138802263, 167852311, 192501922, 100401016, 121512521, 165518478]};
+
+const CROSS = [
+  ['ｵｰｼﾞｭｱ(ﾐﾙﾎﾞﾝ)','ﾍｱｹｱ',183859275,202512689],
+  ['ミルボン','ｶﾗｰ',121053265,115402609],
+  ['タカラ器具','器具',59659000,82328070],
+  ['b-ex(ﾋﾞｰｴｯｸｽ)','ｶﾗｰ',55982622,56064466],
+  ['ケラスターゼ（ﾛﾚｱﾙ）','ﾍｱｹｱ',62790691,55156705],
+  ['アリミノ','ｺｰﾙﾄﾞ',50489184,50916097],
+  ['アリミノ','ｶﾗｰ',46190446,48615530],
+  ['ナプラ','ｶﾗｰ',46170660,48500586],
+  ['LOA(Jade Japan)','ｽﾀｲﾘﾝｸﾞ',18184490,42490740],
+  ['イルミナカラー(ｳｴﾗ)','ｶﾗｰ',45373424,41986234],
+  ['ﾌﾛｰﾃﾞｨｱ','ﾍｱｹｱ',36095045,39979715],
+  ['滝川','雑品その他',30004847,37265543],
+  ['ｵﾗﾌﾟﾚｯｸｽ','ﾍｱｹｱ',34703990,36418650],
+  ['ｺｱﾐｰ(ｱﾘﾐﾉ)','ﾍｱｹｱ',29984940,30368600],
+  ['シュワルツコフ','ｶﾗｰ',30339400,27006500],
+  ['デミ化粧品','ﾍｱｹｱ',24834072,26201399],
+  ['デミ化粧品','ｶﾗｰ',26699672,25909502],
+  ['株式会社grow','雑品その他',18277380,25754150],
+  ['ミルボン','ﾍｱｹｱ',26031768,25568574],
+  ['ダニエル･ギャルビン','ｶﾗｰ',27209302,24173908],
+  ['イノア (ﾛﾚｱﾙ)','ｶﾗｰ',23801300,21657500],
+  ['アマトラ','ﾍｱｹｱ',14044530,21186669],
+  ['サンコール','ﾍｱｹｱ',18165890,20017689],
+  ['ｳﾞｨﾗﾛﾄﾞﾗ(ﾐﾙﾎﾞﾝ)','ｶﾗｰ',18532860,18911039],
+  ['ウエラ','ｶﾗｰ',21175528,18239996],
+  ['ｳｴﾗ SYSTEM','ﾍｱｹｱ',18145810,16714590],
+  ['ﾓﾛｯｶﾝｵｲﾙ','ﾍｱｹｱ',22947785,15647580],
+  ['BJC(ｺｽﾒ)','ﾒｲｸｱｯﾌﾟ',10754419,15588540],
+  ['滝川：通販','通販',14164232,14447446],
+  ['ﾃﾞﾐ ﾄﾞｩ','ﾍｱｹｱ',17392482,13207032],
+];
+
+const MAKERS = DATA.top20_makers;
+const CATS   = DATA.top15_cats;
+
+/* ═══════════════════════════════
+   UTILS
+═══════════════════════════════ */
+function cellColor(r) {
+  if(!r||isNaN(r)) return '#f5f5f3';
+  if(r>=2.0) return '#085041';
+  if(r>=1.5) return '#1a6b4a';
+  if(r>=1.2) return '#5DCAA5';
+  if(r>=1.05) return '#9FE1CB';
+  if(r>=0.95) return '#f5f5f3';
+  if(r>=0.85) return '#F5C4B3';
+  if(r>=0.7)  return '#F0997B';
+  return '#D85A30';
+}
+function cellTxt(r) { return (r>=1.5||r<0.7)?'#fff':'var(--text)'; }
+function w(v){ return Math.round(v/10000).toLocaleString(); }
+function pct(v49,v50){ return v49>0?((v50/v49)*100).toFixed(1)+'%':'NEW'; }
+function rNum(v49,v50){ return v49>0?v50/v49:99; }
+
+function makeTrendChart(canvasId, d49arr, d50arr, title, titleEl) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  if(window['__chart_'+canvasId]) window['__chart_'+canvasId].destroy();
+  const d49 = d49arr.map(v=>Math.round(v/10000));
+  const d50 = d50arr.map(v=>Math.round(v/10000));
+  const ratios = d49.map((v,i)=>v>0?+((d50[i]/v)*100).toFixed(1):null);
+  if(titleEl) document.getElementById(titleEl).textContent = title;
+  window['__chart_'+canvasId] = new Chart(ctx,{
+    data:{
+      labels:MONTHS,
+      datasets:[
+        {type:'bar',label:'49期',data:d49,backgroundColor:'rgba(180,178,169,.5)',borderColor:'#B4B2A9',borderWidth:1,yAxisID:'y'},
+        {type:'bar',label:'50期',data:d50,backgroundColor:d50.map((v,i)=>v>=d49[i]?'rgba(26,107,74,.75)':'rgba(184,48,48,.65)'),borderWidth:0,yAxisID:'y'},
+        {type:'line',label:'昨対比',data:ratios,borderColor:'#378ADD',borderWidth:2,pointRadius:3,pointBackgroundColor:'#378ADD',yAxisID:'y2',tension:.3,spanGaps:true}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{autoSkip:false,font:{size:10}}},
+        y:{ticks:{callback:v=>v.toLocaleString()+'万',font:{size:10}},grid:{color:'rgba(0,0,0,.04)'}},
+        y2:{position:'right',ticks:{callback:v=>v+'%',font:{size:10}},grid:{display:false},min:50,max:300}
+      }
+    }
+  });
+}
+
+function makeHeatmap(tableId, keys, d50obj, d49obj, onCellClick) {
+  const tbl = document.getElementById(tableId);
+  tbl.innerHTML='';
+  const thead=tbl.createTHead(); const hr=thead.insertRow();
+  ['　',...MONTHS,'年計'].forEach(h=>{ const th=document.createElement('th'); th.textContent=h; hr.appendChild(th); });
+  const tbody=tbl.createTBody();
+  keys.forEach(key=>{
+    const tr=tbody.insertRow();
+    const td0=tr.insertCell(); td0.textContent=key;
+    let t49=0,t50=0;
+    MONTHS.forEach((_,i)=>{
+      const v49=(d49obj[key]||[])[i]||0, v50=(d50obj[key]||[])[i]||0;
+      t49+=v49; t50+=v50;
+      const r=v49>0?v50/v49:1;
+      const td=tr.insertCell();
+      td.textContent=v49>0?(r*100).toFixed(0)+'%':'—';
+      td.style.background=cellColor(r);
+      td.style.color=cellTxt(r);
+      td.title=`${key} / ${MONTHS[i]}\n49期: ${w(v49)}万\n50期: ${w(v50)}万`;
+      if(onCellClick) td.onclick=()=>onCellClick(key,i);
+    });
+    const r=t49>0?t50/t49:1;
+    const tdT=tr.insertCell();
+    tdT.textContent=t49>0?(r*100).toFixed(0)+'%':'—';
+    tdT.style.background=cellColor(r); tdT.style.color=cellTxt(r); tdT.style.fontWeight='500';
+  });
+}
+
+function makeRankTable(tbodyId, rows, maxV) {
+  const tbody=document.getElementById(tbodyId); tbody.innerHTML='';
+  rows.forEach(r=>{
+    const up=r.v50>=r.v49;
+    const bw=Math.round(r.v50/maxV*100);
+    const tr=document.createElement('tr');
+    const cells = r.cat
+      ? `<td style="font-weight:500;">${r.name}</td><td style="font-size:11px;color:var(--muted);">${r.cat}</td>`
+      : `<td style="font-weight:500;">${r.name}</td>`;
+    tr.innerHTML=`${cells}
+      <td style="text-align:right;font-family:'DM Mono',monospace;color:var(--muted);">${w(r.v49)}</td>
+      <td style="text-align:right;font-family:'DM Mono',monospace;font-weight:500;">${w(r.v50)}</td>
+      <td style="text-align:right;font-family:'DM Mono',monospace;color:${up?'var(--green)':'var(--red)'};">${r.diff>=0?'+':''}${w(r.diff)}</td>
+      <td><span class="badge" style="background:${up?'var(--green-bg)':'var(--red-bg)'};color:${up?'var(--green)':'var(--red)'};">${pct(r.v49,r.v50)}</span></td>
+      <td><div class="mbar-wrap"><div class="mbar-bg"><div class="mbar-fill" style="width:${bw}%;background:${up?'var(--green)':'var(--red)'};opacity:.7;"></div></div></div></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function makeKPI(elId, t49, t50, upCnt, dnCnt, total) {
+  const ratio=(t49>0?(t50/t49*100).toFixed(1):'—');
+  const diff=t50-t49;
+  document.getElementById(elId).innerHTML=`
+    <div class="kpi"><div class="lbl">50期 売上</div><div class="val">${(t50/100000000).toFixed(2)}億</div><div class="sub">${w(t50)}万円</div></div>
+    <div class="kpi"><div class="lbl">昨対比</div><div class="val ${parseFloat(ratio)>=100?'up':'dn'}">${ratio}%</div><div class="sub">49期比</div></div>
+    <div class="kpi"><div class="lbl">増減額</div><div class="val ${diff>=0?'up':'dn'}">${diff>=0?'+':''}${w(diff)}万</div><div class="sub">${t49>0?((diff/t49)*100).toFixed(1):'—'}%</div></div>
+    <div class="kpi"><div class="lbl">成長 / 縮小</div><div class="val">${upCnt}<span style="font-size:13px;color:var(--muted);"> / ${dnCnt}</span></div><div class="sub">全${total}中</div></div>`;
+}
+
+/* ═══════════════════════════════
+   PANE: MAKER
+═══════════════════════════════ */
+let makerTrendChart = null;
+
+function updateMakerPane() {
+  const mi = document.getElementById('maker-month-sel').value;
+  // KPI
+  let t49=0,t50=0,up=0,dn=0;
+  MAKERS.forEach(mk=>{
+    const v49=mi==='all'?DATA.maker_total49[mk]:(DATA.maker_d49[mk][+mi]||0);
+    const v50=mi==='all'?DATA.maker_total50[mk]:(DATA.maker_d50[mk][+mi]||0);
+    t49+=v49; t50+=v50;
+    if(v49>0){ v50>=v49?up++:dn++; }
+  });
+  makeKPI('maker-kpi',t49,t50,up,dn,MAKERS.length);
+  // ランキング
+  const title = mi==='all'?'メーカー別ランキング（全月合計）':`メーカー別ランキング（${MONTHS[+mi]}）`;
+  document.getElementById('maker-rank-title').textContent=title;
+  const rows = MAKERS.map(mk=>{
+    const v49=mi==='all'?DATA.maker_total49[mk]:(DATA.maker_d49[mk][+mi]||0);
+    const v50=mi==='all'?DATA.maker_total50[mk]:(DATA.maker_d50[mk][+mi]||0);
+    return {name:mk,v49,v50,diff:v50-v49};
+  }).sort((a,b)=>b.v50-a.v50);
+  const maxV=Math.max(...rows.map(r=>r.v50));
+  makeRankTable('maker-rank-body',rows,maxV);
+}
+
+function updateMakerTrend() {
+  const sel = document.getElementById('maker-sel').value;
+  let d49,d50,title;
+  if(sel==='all'){
+    d49=DATA.total49_m; d50=DATA.total50_m; title='月次売上推移（全メーカー合計）';
+  } else {
+    d49=DATA.maker_d49[sel]; d50=DATA.maker_d50[sel]; title=`月次売上推移（${sel}）`;
+  }
+  makeTrendChart('maker-trend-chart',d49,d50,title,'maker-trend-title');
+}
+
+/* ═══════════════════════════════
+   PANE: CATEGORY
+═══════════════════════════════ */
+function updateCatPane() {
+  const mi = document.getElementById('cat-month-sel').value;
+  let t49=0,t50=0,up=0,dn=0;
+  CATS.forEach(cat=>{
+    const v49=mi==='all'?DATA.cat_d49[cat].reduce((a,b)=>a+b,0):(DATA.cat_d49[cat][+mi]||0);
+    const v50=mi==='all'?DATA.cat_d50[cat].reduce((a,b)=>a+b,0):(DATA.cat_d50[cat][+mi]||0);
+    t49+=v49; t50+=v50;
+    if(v49>0){ v50>=v49?up++:dn++; }
+  });
+  makeKPI('cat-kpi',t49,t50,up,dn,CATS.length);
+  const title=mi==='all'?'品種別ランキング（全月合計）':`品種別ランキング（${MONTHS[+mi]}）`;
+  document.getElementById('cat-rank-title').textContent=title;
+  const rows=CATS.map(cat=>{
+    const v49=mi==='all'?DATA.cat_d49[cat].reduce((a,b)=>a+b,0):(DATA.cat_d49[cat][+mi]||0);
+    const v50=mi==='all'?DATA.cat_d50[cat].reduce((a,b)=>a+b,0):(DATA.cat_d50[cat][+mi]||0);
+    return {name:cat,v49,v50,diff:v50-v49};
+  }).sort((a,b)=>b.v50-a.v50);
+  const maxV=Math.max(...rows.map(r=>r.v50));
+  makeRankTable('cat-rank-body',rows,maxV);
+}
+
+function updateCatTrend() {
+  const sel=document.getElementById('cat-sel').value;
+  let d49,d50,title;
+  if(sel==='all'){
+    d49=DATA.total49_m; d50=DATA.total50_m; title='月次売上推移（全品種合計）';
+  } else {
+    d49=DATA.cat_d49[sel]; d50=DATA.cat_d50[sel]; title=`月次売上推移（${sel}）`;
+  }
+  makeTrendChart('cat-trend-chart',d49,d50,title,'cat-trend-title');
+}
+
+/* ═══════════════════════════════
+   PANE: CROSS
+═══════════════════════════════ */
+function buildCross() {
+  const tbody=document.getElementById('cross-body');
+  const maxV=Math.max(...CROSS.map(r=>r[3]));
+  CROSS.forEach(([mk,cat,v49,v50])=>{
+    const up=v50>=v49; const bw=Math.round(v50/maxV*100);
+    const diff=v50-v49;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td style="font-weight:500;">${mk}</td>
+      <td><span class="badge" style="background:var(--blue-bg);color:var(--blue);">${cat}</span></td>
+      <td style="text-align:right;font-family:'DM Mono',monospace;color:var(--muted);">${w(v49)}</td>
+      <td style="text-align:right;font-family:'DM Mono',monospace;font-weight:500;">${w(v50)}</td>
+      <td style="text-align:right;font-family:'DM Mono',monospace;color:${up?'var(--green)':'var(--red)'};">${diff>=0?'+':''}${w(diff)}</td>
+      <td><span class="badge" style="background:${up?'var(--green-bg)':'var(--red-bg)'};color:${up?'var(--green)':'var(--red)'};">${pct(v49,v50)}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+/* ═══════════════════════════════
+   PANE: INSIGHTS
+═══════════════════════════════ */
+function buildInsights() {
+  const mi=[
+    {l:'最大メーカー（圧倒的首位）',v:'ｵｰｼﾞｭｱ（ﾐﾙﾎﾞﾝ）',d:'年間2.1億円・昨対110%。ヘアケア特化で全12ヶ月前年超え。50期の成長を単独で牽引した。',c:'var(--green)'},
+    {l:'最大リスクメーカー',v:'ケラスターゼ ▼86.9%',d:'49期6,494万→50期5,640万。ヘアケア特化の高単価ブランド。全月で昨対割れが続いており構造的な離脱が疑われる。',c:'var(--red)'},
+    {l:'最大成長メーカー',v:'LOA（Jade Japan）250%',d:'49期2,293万→50期5,729万。スタイリング品種に特化し、前期はゼロだった4〜6月に新規取引が発生。',c:'var(--green)'},
+    {l:'ミルボン2ブランドで明暗',v:'ｵｰｼﾞｭｱ↑ ミルボン↓',d:'同じミルボン系でもｵｰｼﾞｭｱは+10%、ミルボン本体は-3.3%と分化。カラー依存のブランドが苦戦している。',c:'var(--amber)'},
+    {l:'タカラ器具の月ずれ',v:'2月に2,146万円集中',d:'年間昨対138%の好調だが、2月に2,146万と突出。月ずれ発注が多く、年間計画で管理する必要がある。',c:'var(--blue)'},
+    {l:'滝川の季節集中',v:'4月・3月に全体の61%',d:'4月1,643万＋3月1,400万で年間の61%が2ヶ月に集中。年度始め・終わりのまとめ発注が定着している。',c:'var(--amber)'},
+  ];
+  document.getElementById('maker-insights').innerHTML=mi.map(i=>`
+    <div class="ins-item">
+      <div class="ins-lbl">${i.l}</div>
+      <div class="ins-val" style="color:${i.c};">${i.v}</div>
+      <div class="ins-desc">${i.d}</div>
+    </div>`).join('');
+
+  const ci=[
+    {l:'最大品種かつ唯一の前年割れ',v:'カラー ▼96.6%',d:'構成比28%の最大品種が全12ヶ月で前年割れ。特に6月92%・11月94%が深刻。ミルボン・イルミナ・シュワルツコフが主因。',c:'var(--red)'},
+    {l:'最強成長品種',v:'スタイリング 143.6%',d:'LOA（Jade Japan）が牽引。12ヶ月全て前年超え。下半期は132〜139%とやや鈍化傾向だが依然高水準。',c:'var(--green)'},
+    {l:'ネイルケアの転換点',v:'9月484%・10月488%',d:'上半期は横ばいだったが9〜10月に急騰。河合担当の新規開拓が後半集中。上期から仕込めば年間でさらに伸ばせる。',c:'var(--green)'},
+    {l:'器具の大型発注ずれ',v:'2月に突出（2,073万）',d:'4〜6月は前年50%台と激減、7・8・10月は200〜364%。タカラ器具との連動が強く、月ずれが常態化している。',c:'var(--blue)'},
+    {l:'ヘアケアの季節波動',v:'12月9,150万 vs 9月4,375万',d:'12月に年間ピーク。9月が年間最低水準。閑散期（6月・9月）の底上げ施策が最も効きやすい品種。',c:'var(--amber)'},
+    {l:'メイクアップ11月スパイク',v:'11月 昨対271%',d:'49期182万→50期492万。BJC（コスメ）との取引が11月に集中。単月の大型受注が年間の昨対130%を支えている。',c:'var(--purple)'},
+  ];
+  document.getElementById('cat-insights').innerHTML=ci.map(i=>`
+    <div class="ins-item">
+      <div class="ins-lbl">${i.l}</div>
+      <div class="ins-val" style="color:${i.c};">${i.v}</div>
+      <div class="ins-desc">${i.d}</div>
+    </div>`).join('');
+}
+
+/* ═══════════════════════════════
+   TAB SWITCHER
+═══════════════════════════════ */
+function showPane(id) {
+  document.querySelectorAll('.pane').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('pane-'+id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+/* ═══════════════════════════════
+   INIT
+═══════════════════════════════ */
+// メーカーセレクト
+MAKERS.forEach(mk=>{ const o=document.createElement('option'); o.value=mk; o.textContent=mk; document.getElementById('maker-sel').appendChild(o); });
+// 品種セレクト
+CATS.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=c; document.getElementById('cat-sel').appendChild(o); });
+
+// メーカーヒートマップ（セルクリックで品種フォーカス）
+makeHeatmap('maker-hm', MAKERS, DATA.maker_d50, DATA.maker_d49, (mk,mi)=>{
+  document.getElementById('maker-sel').value=mk;
+  document.getElementById('maker-month-sel').value=mi;
+  updateMakerTrend(); updateMakerPane();
+});
+// 品種ヒートマップ
+makeHeatmap('cat-hm', CATS, DATA.cat_d50, DATA.cat_d49, (cat,mi)=>{
+  document.getElementById('cat-sel').value=cat;
+  document.getElementById('cat-month-sel').value=mi;
+  updateCatTrend(); updateCatPane();
+});
+
+updateMakerPane();
+updateMakerTrend();
+updateCatPane();
+updateCatTrend();
+buildCross();
+buildInsights();
+</script>
+</body>
+</html>
